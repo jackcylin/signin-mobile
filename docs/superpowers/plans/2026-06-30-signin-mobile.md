@@ -87,14 +87,13 @@ it("exposes the SDK module object", () => {
 
 - [ ] **Step 2: Create the package and tooling files**
 
-`package.json`:
+`package.json` (note: **do not** add `"type": "module"` — `babel.config.js`/`jest.config.js` are CommonJS and Babel transforms the ESM source):
 
 ```json
 {
   "name": "signin-mobile",
   "version": "0.1.0",
   "description": "Brokered social login for React Native — native system auth session (ASWebAuthenticationSession / Custom Tabs). Companion to HIKO Social Login Plus.",
-  "type": "module",
   "license": "MIT",
   "main": "src/index.js",
   "scripts": {
