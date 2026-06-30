@@ -32,3 +32,19 @@ it("shows an error state when config fails", async () => {
   render(<HikoSignin shop="mystore.myshopify.com" appRedirect="hikodemo://callback" />);
   await waitFor(() => screen.getByTestId("hiko-error"));
 });
+
+it("fires onLogin with the customer and shows the signed-in state", async () => {
+  const onLogin = jest.fn();
+  mockState.isLoggedIn = true;
+  mockState.customer = { firstName: "Ada" };
+  render(
+    <HikoSignin
+      shop="mystore.myshopify.com"
+      appRedirect="hikodemo://callback"
+      onLogin={onLogin}
+    />,
+  );
+  await waitFor(() => screen.getByTestId("hiko-signed-in"));
+  expect(screen.getByTestId("hiko-logout")).toBeTruthy();
+  expect(onLogin).toHaveBeenCalledWith({ firstName: "Ada" });
+});

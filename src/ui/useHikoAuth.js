@@ -3,6 +3,9 @@ import { createMobileAuth } from "../auth.js";
 import { createAuthSession } from "../auth-session.js";
 import { createStorage } from "../storage.js";
 
+const DEFAULT_CUSTOMER_QUERY =
+  "{ customer { firstName lastName emailAddress { emailAddress } } }";
+
 export function useHikoAuth({ shop, configServer, appRedirect }) {
   const auth = useMemo(
     () =>
@@ -21,8 +24,17 @@ export function useHikoAuth({ shop, configServer, appRedirect }) {
 
   useEffect(() => {
     const off = auth.onChange((a) => {
-      setLoggedIn(a.isLoggedIn());
+      const loggedIn = a.isLoggedIn();
+      setLoggedIn(loggedIn);
       setCustomer(a.getLastCustomer());
+      // On login (or app-restart restore) the customer is not cached yet —
+      // fetch it once so consumers get real data, not null.
+      if (loggedIn && !a.getLastCustomer()) {
+        a
+          .query(DEFAULT_CUSTOMER_QUERY)
+          .then((data) => setCustomer(data?.customer ?? null))
+          .catch(() => {});
+      }
     });
     auth.restore();
     return off;
