@@ -27,6 +27,33 @@ export function createMobileAuth({
       return token;
     },
 
+    async login(provider) {
+      emitPhase("start", { provider: provider ?? null });
+      const url = new URL(`${configServer}/headless/start`);
+      url.searchParams.set("shop", shop);
+      url.searchParams.set("return", appRedirect);
+      if (provider) url.searchParams.set("provider", provider);
+
+      const result = await authSession.open({
+        startUrl: url.toString(),
+        redirectUrl: appRedirect,
+      });
+
+      const session =
+        result && result.type === "success" && result.url
+          ? authSession.parseSession(result.url)
+          : null;
+
+      if (!session) {
+        emitPhase("cancel", { provider: provider ?? null });
+        return false;
+      }
+      token = session;
+      await storage.save(token);
+      emit();
+      return true;
+    },
+
     isLoggedIn() { return token !== null; },
     getLastCustomer() { return lastCustomer; },
 
@@ -80,12 +107,6 @@ export function createMobileAuth({
       await storage.clear();
       emit();
     },
-
-    // Exposed for Task 6 (login) to set state after a successful auth session.
-    _setToken(t) { token = t; },
-    _emit: emit,
-    _emitPhase: emitPhase,
-    _ctx: { get shop() { return shop; }, get configServer() { return configServer; }, get appRedirect() { return appRedirect; }, authSession, storage },
 
     onChange(cb) { listeners.add(cb); return () => listeners.delete(cb); },
     onLoginPhase(cb) { phaseListeners.add(cb); return () => phaseListeners.delete(cb); },
