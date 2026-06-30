@@ -87,6 +87,7 @@ export function createMobileAuth({
       const headers = { "Content-Type": "application/json" };
       if (token) headers["Authorization"] = `Bearer ${token}`;
       const res = await fetchImpl(`${configServer}/headless/session`, { headers });
+      if (res.status === 401) { await api._forceLogout(); throw new Error("unauthorized"); }
       if (!res.ok) throw new Error(`session_failed:${res.status}`);
       return res.json();
     },
@@ -104,6 +105,7 @@ export function createMobileAuth({
 
     async _forceLogout() {
       token = null;
+      lastCustomer = null;
       await storage.clear();
       emit();
     },

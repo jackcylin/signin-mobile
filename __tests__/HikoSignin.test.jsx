@@ -48,3 +48,28 @@ it("fires onLogin with the customer and shows the signed-in state", async () => 
   expect(screen.getByTestId("hiko-logout")).toBeTruthy();
   expect(onLogin).toHaveBeenCalledWith({ firstName: "Ada" });
 });
+
+it("fires onLogout when transitioning from signed-in to signed-out", async () => {
+  const onLogout = jest.fn();
+  mockState.isLoggedIn = true;
+  mockState.customer = { firstName: "Ada" };
+  const { rerender } = render(
+    <HikoSignin
+      shop="mystore.myshopify.com"
+      appRedirect="hikodemo://callback"
+      onLogout={onLogout}
+    />,
+  );
+  await waitFor(() => screen.getByTestId("hiko-signed-in"));
+  // Simulate the hook reporting a logout on the next render.
+  mockState.isLoggedIn = false;
+  mockState.customer = null;
+  rerender(
+    <HikoSignin
+      shop="mystore.myshopify.com"
+      appRedirect="hikodemo://callback"
+      onLogout={onLogout}
+    />,
+  );
+  await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
+});

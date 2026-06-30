@@ -11,6 +11,11 @@ jest.mock("expo-secure-store", () => {
   };
 });
 
+beforeEach(async () => {
+  const SecureStore = require("expo-secure-store");
+  await SecureStore.deleteItemAsync("hiko_session");
+});
+
 it("starts logged out and exposes login/logout callables", async () => {
   const { result } = renderHook(() =>
     useHikoAuth({

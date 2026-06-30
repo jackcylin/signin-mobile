@@ -68,3 +68,28 @@ it("logout() posts to /headless/logout and clears state", async () => {
   expect(auth.isLoggedIn()).toBe(false);
   expect(store.has("k")).toBe(false);
 });
+
+it("logout clears the cached customer so a later login re-fetches", async () => {
+  const store = new Map([["k", "tok"]]);
+  const fetchImpl = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: { customer: { firstName: "Ada" } } }),
+  }));
+  const auth = makeAuth(fetchImpl, store);
+  await auth.restore();
+  await auth.query("{ customer { firstName } }");
+  expect(auth.getLastCustomer()).toEqual({ firstName: "Ada" });
+  await auth.logout();
+  expect(auth.getLastCustomer()).toBeNull();
+});
+
+it("session() on 401 clears the token and throws unauthorized", async () => {
+  const store = new Map([["k", "tok"]]);
+  const fetchImpl = jest.fn(async () => ({ ok: false, status: 401 }));
+  const auth = makeAuth(fetchImpl, store);
+  await auth.restore();
+  await expect(auth.session()).rejects.toThrow("unauthorized");
+  expect(auth.isLoggedIn()).toBe(false);
+  expect(store.has("k")).toBe(false);
+});

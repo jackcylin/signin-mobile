@@ -23,6 +23,7 @@ export function useHikoAuth({ shop, configServer, appRedirect }) {
   const [customer, setCustomer] = useState(null);
 
   useEffect(() => {
+    let active = true;
     const off = auth.onChange((a) => {
       const loggedIn = a.isLoggedIn();
       setLoggedIn(loggedIn);
@@ -32,12 +33,17 @@ export function useHikoAuth({ shop, configServer, appRedirect }) {
       if (loggedIn && !a.getLastCustomer()) {
         a
           .query(DEFAULT_CUSTOMER_QUERY)
-          .then((data) => setCustomer(data?.customer ?? null))
+          .then((data) => {
+            if (active) setCustomer(data?.customer ?? null);
+          })
           .catch(() => {});
       }
     });
     auth.restore();
-    return off;
+    return () => {
+      active = false;
+      off();
+    };
   }, [auth]);
 
   return {

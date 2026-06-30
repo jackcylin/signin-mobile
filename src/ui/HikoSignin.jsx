@@ -10,7 +10,8 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
   });
   const [providers, setProviders] = useState(null);
   const [error, setError] = useState(false);
-  const notifiedRef = useRef(false);
+  const loginFiredRef = useRef(false);
+  const prevLoggedInRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -23,17 +24,18 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
     };
   }, [auth]);
 
-  // Fire onLogin once when logged in with a real customer; onLogout once on
-  // the logged-in → logged-out transition.
+  // onLogin fires once when logged in with a real customer; onLogout fires on
+  // every logged-in → logged-out transition (independent of onLogin).
   useEffect(() => {
-    if (isLoggedIn && customer && !notifiedRef.current) {
-      notifiedRef.current = true;
+    if (isLoggedIn && customer && !loginFiredRef.current) {
+      loginFiredRef.current = true;
       onLogin?.(customer);
     }
-    if (!isLoggedIn && notifiedRef.current) {
-      notifiedRef.current = false;
+    if (!isLoggedIn && prevLoggedInRef.current) {
       onLogout?.();
     }
+    prevLoggedInRef.current = isLoggedIn;
+    if (!isLoggedIn) loginFiredRef.current = false;
   }, [isLoggedIn, customer, onLogin, onLogout]);
 
   if (error) return <Text testID="hiko-error">Sign-in unavailable</Text>;
