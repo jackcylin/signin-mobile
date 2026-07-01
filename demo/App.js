@@ -6,7 +6,7 @@ import { HikoSignin } from "signin-mobile";
 const SHOP = "store-with-products.myshopify.com";
 // The HIKO broker. Default is production; point at a local/dev broker if you
 // need the Task 10 custom-scheme redirect change for the login step.
-const CONFIG_SERVER = "https://signin.hiko.software";
+const CONFIG_SERVER = "https://signin.uat.hiko.software";
 const APP_REDIRECT = "hikodemo://callback";
 
 export default function App() {
