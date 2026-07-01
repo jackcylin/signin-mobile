@@ -3,8 +3,10 @@ import { SafeAreaView, View, Text, Button, StyleSheet } from "react-native";
 import { HikoSignin } from "signin-mobile";
 
 // Fill in a *.myshopify.com that has HIKO installed + providers configured.
-const SHOP = "your-shop.myshopify.com";
-const CONFIG_SERVER = "https://staging.signin.hiko.software";
+const SHOP = "store-with-products.myshopify.com";
+// The HIKO broker. Default is production; point at a local/dev broker if you
+// need the Task 10 custom-scheme redirect change for the login step.
+const CONFIG_SERVER = "https://signin.hiko.software";
 const APP_REDIRECT = "hikodemo://callback";
 
 export default function App() {
