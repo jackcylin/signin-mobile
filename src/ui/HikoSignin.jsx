@@ -3,16 +3,16 @@ import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useHikoAuth } from "./useHikoAuth.js";
 import { SocialButton } from "./SocialButton.jsx";
 import { ConsentBox } from "./ConsentBox.jsx";
+import { Divider } from "./Divider.jsx";
+import { EmailForm } from "./EmailForm.jsx";
 import { resolveContainer } from "./resolve-button-style.js";
 
 export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout }) {
-  const { auth, isLoggedIn, customer, login, logout } = useHikoAuth({
-    shop,
-    configServer,
-    appRedirect,
-  });
+  const { auth, isLoggedIn, customer, login, loginWithEmail, loginWithWhatsapp, logout } =
+    useHikoAuth({ shop, configServer, appRedirect });
   const [providers, setProviders] = useState(null);
   const [styles, setStyles] = useState(null);
+  const [passwordless, setPasswordless] = useState(null);
   const [consent, setConsent] = useState(null);
   const [consentChecked, setConsentChecked] = useState(false);
   const [consentError, setConsentError] = useState(false);
@@ -28,6 +28,7 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
         if (!active) return;
         setProviders(cfg?.providers ?? []);
         setStyles(cfg?.styles ?? null);
+        setPasswordless(cfg?.passwordless ?? null);
         const c = cfg?.consent ?? null;
         setConsent(c);
         // Pre-tick per defaultChecked when the consent gate is enabled.
@@ -39,15 +40,18 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
     };
   }, [auth]);
 
-  // Mandatory terms-consent gate: block sign-in and surface the error when the
-  // consent box is enabled but unticked.
-  const guardedLogin = (name) => {
+  // Mandatory terms-consent gate: any sign-in method is blocked (with the error)
+  // while the consent box is enabled but unticked.
+  const withConsent = (fn) => (...args) => {
     if (consent?.enabled && !consentChecked) {
       setConsentError(true);
       return;
     }
-    login(name);
+    fn(...args);
   };
+  const guardedLogin = withConsent(login);
+  const guardedWhatsapp = withConsent(() => loginWithWhatsapp());
+  const guardedEmail = withConsent((email) => loginWithEmail(email));
   const toggleConsent = (next) => {
     setConsentChecked(next);
     if (next) setConsentError(false);
@@ -82,6 +86,13 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
 
   if (!providers) return <ActivityIndicator testID="hiko-loading" />;
 
+  const showEmail = passwordless?.otp !== false;
+  const showWhatsapp = passwordless?.whatsapp === true;
+  // The divider separates the social buttons from the email field, so it only
+  // makes sense when both exist and the merchant hasn't turned it off.
+  const showDivider =
+    showEmail && styles?.divider !== false && (providers.length > 0 || showWhatsapp);
+
   return (
     <View>
       <View style={resolveContainer(styles)}>
@@ -93,7 +104,12 @@ export function HikoSignin({ shop, configServer, appRedirect, onLogin, onLogout 
             onPress={guardedLogin}
           />
         ))}
+        {showWhatsapp ? (
+          <SocialButton name="whatsapp" styles={styles} onPress={guardedWhatsapp} />
+        ) : null}
       </View>
+      {showDivider ? <Divider /> : null}
+      {showEmail ? <EmailForm onSubmit={guardedEmail} /> : null}
       {consent?.enabled ? (
         <ConsentBox
           checked={consentChecked}

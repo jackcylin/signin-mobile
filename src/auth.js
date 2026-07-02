@@ -16,6 +16,38 @@ export function createMobileAuth({
   const emitPhase = (phase, detail) =>
     phaseListeners.forEach((cb) => cb(phase, detail));
 
+  // Open the broker auth session for one sign-in method and capture the returned
+  // hiko_session. Social passes `provider`; passwordless passes `method`
+  // (email/whatsapp) — the broker routes the browser to the matching flow, which
+  // completes back to the same custom-scheme redirect regardless of method.
+  const runStart = async ({ provider = null, method = null, email = null }) => {
+    emitPhase("start", { provider, method });
+    const url = new URL(`${configServer}/headless/start`);
+    url.searchParams.set("shop", shop);
+    url.searchParams.set("return", appRedirect);
+    if (provider) url.searchParams.set("provider", provider);
+    if (method) url.searchParams.set("method", method);
+    if (email) url.searchParams.set("email", email);
+
+    const result = await authSession.open({
+      startUrl: url.toString(),
+      redirectUrl: appRedirect,
+    });
+    const session =
+      result && result.type === "success" && result.url
+        ? authSession.parseSession(result.url)
+        : null;
+
+    if (!session) {
+      emitPhase("cancel", { provider, method });
+      return false;
+    }
+    token = session;
+    await storage.save(token);
+    emit();
+    return true;
+  };
+
   const api = {
     loadConfig() {
       return _loadConfig({ configServer, shop, fetchImpl });
@@ -27,31 +59,18 @@ export function createMobileAuth({
       return token;
     },
 
-    async login(provider) {
-      emitPhase("start", { provider: provider ?? null });
-      const url = new URL(`${configServer}/headless/start`);
-      url.searchParams.set("shop", shop);
-      url.searchParams.set("return", appRedirect);
-      if (provider) url.searchParams.set("provider", provider);
+    login(provider) {
+      return runStart({ provider: provider ?? null });
+    },
 
-      const result = await authSession.open({
-        startUrl: url.toString(),
-        redirectUrl: appRedirect,
-      });
+    // Email one-time-code (and passkey, offered on the broker's passwordless page).
+    loginWithEmail(email) {
+      return runStart({ method: "email", email });
+    },
 
-      const session =
-        result && result.type === "success" && result.url
-          ? authSession.parseSession(result.url)
-          : null;
-
-      if (!session) {
-        emitPhase("cancel", { provider: provider ?? null });
-        return false;
-      }
-      token = session;
-      await storage.save(token);
-      emit();
-      return true;
+    // WhatsApp one-time-code.
+    loginWithWhatsapp() {
+      return runStart({ method: "whatsapp" });
     },
 
     isLoggedIn() { return token !== null; },

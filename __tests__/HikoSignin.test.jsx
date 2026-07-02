@@ -2,6 +2,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react-nativ
 import { HikoSignin } from "../src/ui/HikoSignin.jsx";
 
 const mockLogin = jest.fn();
+const mockLoginWithEmail = jest.fn();
+const mockLoginWithWhatsapp = jest.fn();
 let mockState;
 
 jest.mock("../src/ui/useHikoAuth.js", () => ({
@@ -10,11 +12,15 @@ jest.mock("../src/ui/useHikoAuth.js", () => ({
 
 beforeEach(() => {
   mockLogin.mockReset();
+  mockLoginWithEmail.mockReset();
+  mockLoginWithWhatsapp.mockReset();
   mockState = {
     auth: { loadConfig: jest.fn(async () => ({ providers: ["facebook", "google"] })) },
     isLoggedIn: false,
     customer: null,
     login: mockLogin,
+    loginWithEmail: mockLoginWithEmail,
+    loginWithWhatsapp: mockLoginWithWhatsapp,
     logout: jest.fn(),
   };
 });
@@ -66,6 +72,59 @@ it("pre-ticks the consent box per defaultChecked (login not blocked)", async () 
   const btn = await waitFor(() => screen.getByTestId("hiko-provider-facebook"));
   fireEvent.press(btn);
   expect(mockLogin).toHaveBeenCalledWith("facebook");
+});
+
+it("renders the email form by default and submits via loginWithEmail", async () => {
+  render(<HikoSignin shop="s.myshopify.com" appRedirect="hikodemo://callback" />);
+  await waitFor(() => screen.getByTestId("hiko-provider-facebook"));
+  // No passwordless in config → otp defaults on → email form shows.
+  fireEvent.changeText(screen.getByTestId("hiko-email-input"), "a@b.com");
+  fireEvent.press(screen.getByTestId("hiko-email-submit"));
+  expect(mockLoginWithEmail).toHaveBeenCalledWith("a@b.com");
+});
+
+it("hides the email form when otp is disabled", async () => {
+  mockState.auth.loadConfig = jest.fn(async () => ({
+    providers: ["facebook"],
+    passwordless: { otp: false },
+  }));
+  render(<HikoSignin shop="s.myshopify.com" appRedirect="hikodemo://callback" />);
+  await waitFor(() => screen.getByTestId("hiko-provider-facebook"));
+  expect(screen.queryByTestId("hiko-email-input")).toBeNull();
+});
+
+it("shows a WhatsApp button when enabled and routes to loginWithWhatsapp", async () => {
+  mockState.auth.loadConfig = jest.fn(async () => ({
+    providers: ["facebook"],
+    passwordless: { otp: false, whatsapp: true },
+  }));
+  render(<HikoSignin shop="s.myshopify.com" appRedirect="hikodemo://callback" />);
+  const wa = await waitFor(() => screen.getByTestId("hiko-provider-whatsapp"));
+  fireEvent.press(wa);
+  expect(mockLoginWithWhatsapp).toHaveBeenCalled();
+});
+
+it("the consent gate also blocks email and WhatsApp", async () => {
+  mockState.auth.loadConfig = jest.fn(async () => ({
+    providers: [],
+    passwordless: { otp: true, whatsapp: true },
+    consent: { enabled: true, defaultChecked: false },
+  }));
+  render(<HikoSignin shop="s.myshopify.com" appRedirect="hikodemo://callback" />);
+  await waitFor(() => screen.getByTestId("hiko-email-input"));
+
+  fireEvent.changeText(screen.getByTestId("hiko-email-input"), "a@b.com");
+  fireEvent.press(screen.getByTestId("hiko-email-submit"));
+  expect(mockLoginWithEmail).not.toHaveBeenCalled();
+  expect(screen.getByTestId("hiko-consent-error")).toBeTruthy();
+
+  fireEvent.press(screen.getByTestId("hiko-provider-whatsapp"));
+  expect(mockLoginWithWhatsapp).not.toHaveBeenCalled();
+
+  // Tick consent → both go through.
+  fireEvent.press(screen.getByTestId("hiko-consent"));
+  fireEvent.press(screen.getByTestId("hiko-email-submit"));
+  expect(mockLoginWithEmail).toHaveBeenCalledWith("a@b.com");
 });
 
 it("shows an error state when config fails", async () => {

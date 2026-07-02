@@ -51,6 +51,8 @@ export function useHikoAuth({ shop, configServer, appRedirect }) {
     isLoggedIn,
     customer,
     login: (provider) => auth.login(provider),
+    loginWithEmail: (email) => auth.loginWithEmail(email),
+    loginWithWhatsapp: () => auth.loginWithWhatsapp(),
     logout: () => auth.logout(),
     query: (q, v) => auth.query(q, v),
     getToken: () => auth.getToken(),
