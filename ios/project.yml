@@ -1,0 +1,32 @@
+name: HikoSignInSample
+options:
+  bundleIdPrefix: software.hiko
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  HikoSignInSample:
+    type: application
+    platform: iOS
+    sources:
+      - HikoSignInSample
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: software.hiko.signinsample
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: HikoSignInSample/Info.plist
+        # This sample ships no app icon; don't require an AppIcon asset set.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+    info:
+      path: HikoSignInSample/Info.plist
+      properties:
+        CFBundleDisplayName: HIKO Sign-In
+        UILaunchScreen: {}
+        # The custom URL scheme the broker redirects back to after login.
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [hikodemo]
