@@ -1,83 +1,83 @@
-# Mobile Passwordless — Phase 3 Design
+# Mobile Passwordless — Phase 3 Design (revised)
 
 **Date:** 2026-07-02
 **Repos:** `signin-mobile` (SDK/demo) + `../signin` (broker)
-**Status:** spec — implementation pending scope confirmation
+
+## Correction to the first draft
+
+The first draft proposed native OTP/phone forms plus six new session-issuing
+broker endpoints and native WebAuthn. Reading the broker showed that is
+**over-engineered**. The headless mobile flow is already a **browser** OAuth run
+in `ASWebAuthenticationSession`: `/headless/start` → Shopify authorize → the
+broker's own `/oidc/authorize` IdP → back to `hikodemo://callback#hiko_session=`.
+Social merely skips the broker chooser via a `provider` **hint**.
+
+The hint system already supports the other methods:
+- `createHint` accepts `kind: "email" | "whatsapp" | "social"` (`app/oidc/hint.server.js:10`).
+- `/oidc/authorize` already routes `email` → `/oidc/passwordless` (OTP **and**
+  passkey) and `whatsapp` → `/oidc/whatsapp`, minting `op_state`
+  (`app/routes/oidc/authorize.jsx:81-107`).
+- Both complete by minting a Shopify auth code → Shopify → the broker's
+  `/headless/callback` → `hiko_session` (same chain as social).
+
+So passwordless needs **no new session endpoints and no native WebAuthn**. Passkey
+is delivered by the existing `/oidc/passwordless` page authenticating against the
+**broker's** web origin inside the Safari-backed auth session (its associated
+domains already work for the web widget).
 
 ## Scope
 
-Headless **Email OTP** and **WhatsApp** sign-in for the mobile widget. **Passkey
-is deferred** to its own effort: it needs native WebAuthn (`navigator.credentials`
-is unreachable without a WebView) plus Apple associated-domains / RP-ID+origin
-binding — infra beyond a JS+broker change.
+Deliver email OTP, WhatsApp, and passkey by routing the existing browser auth
+session to the right broker page. Passkey rides the email/passwordless page (it is
+credential-lookup keyed to the email), so there is no separate passkey entry.
 
-`marketing` opt-in stays out (not delivered headlessly; Phase 2 note). The terms
-`consent` gate from Phase 2 also guards OTP/WhatsApp starts.
+## Broker change (`../signin`) — one file
 
-## Why broker work is required
+`app/routes/headless/start.jsx`: accept a `method` param and mint the matching
+hint (mirrors `proxy/select.jsx:23-40`), instead of only `kind: "social"`:
+- `method=email` → require a valid `email` param → `createHint({ kind:"email", email, shop })`; 400 `invalid_email` otherwise.
+- `method=whatsapp` → `createHint({ kind:"whatsapp", shop })`.
+- otherwise → existing social (`provider`).
+Set the `HINT_COOKIE` whenever a hint is minted (today it is set only when
+`provider` is present). Everything downstream (`/oidc/authorize`, passwordless,
+whatsapp, `/headless/callback`) is unchanged.
 
-Per the broker map, OTP/WhatsApp today are **redirect + cookie** flows driven by
-broker-hosted pages (`/oidc/passwordless`, `/oidc/whatsapp`); the real handlers
-(`/oidc/otp/*`, `/oidc/whatsapp/*`) are public JSON but need an `op_state` that is
-only minted inside `/oidc/authorize`, and they complete by returning a Shopify
-`redirect_url` + SSO cookie — **not** the opaque `hiko_session` the headless SDK
-uses. So each method needs a thin **headless wrapper** that (a) mints `op_state`
-and (b) completes by issuing a `hiko_session`.
+Broker test (Vitest): `method=email` with valid/invalid email; `method=whatsapp`;
+social unchanged; each sets the hint cookie and 302s to Shopify authorize.
 
-## Broker changes (`../signin`)
+## Mobile change (`signin-mobile`)
 
-New headless routes (public + CORS, mirroring `app/routes/headless/*`), reusing
-existing server modules — no new auth logic, only headless transport + session
-issuance:
+**`src/auth.js`** — factor the session open/parse/store out of `login(provider)`
+and add passwordless entries that reuse it, differing only in the start URL params:
+- `login(provider)` → `&provider=` (unchanged; existing behavior/tests preserved)
+- `loginWithEmail(email)` → `&method=email&email=`
+- `loginWithWhatsapp()` → `&method=whatsapp`
+Each opens the same `authSession`, parses `hiko_session`, persists, emits.
 
-| Route | Body | Returns | Reuses |
-|---|---|---|---|
-| `POST /headless/otp/start` | `{ shop, email }` | `{ op_state }` | login-state mint (`authorize.jsx:81-92`), `hint.server.js` |
-| `POST /headless/otp/send` | `{ op_state }` | `{ ok: true }` | `sendOtp` (`otp.server.js`) — thin pass-through of `/oidc/otp/send` |
-| `POST /headless/otp/verify` | `{ op_state, code }` | `{ hiko_session }` \| `{ error }` | `verifyOtp` + `createSession` (`headless/session.server.js`, as `headless/callback.jsx:123-130`) |
-| `POST /headless/whatsapp/start` | `{ shop }` | `{ op_state }` | same mint |
-| `POST /headless/whatsapp/send` | `{ op_state, phone }` | `{ ok }` \| `{ error }` | `sendWhatsappOtp` |
-| `POST /headless/whatsapp/verify` | `{ op_state, phone, code }` | `{ hiko_session }` \| `{ needsEmail: true }` \| `{ error }` | `verifyWhatsappOtp` + `createSession` |
+**UI (`HikoSignin.jsx`)**, gated by `config.passwordless`:
+- `passwordless.otp` → an email `TextInput` + Continue (`EmailForm.jsx`) that calls
+  `loginWithEmail`. Rendered under the social buttons behind a **divider** (the
+  `styles.divider` config becomes meaningful now) via a small `Divider.jsx`.
+- `passwordless.whatsapp` → a WhatsApp entry button calling `loginWithWhatsapp`.
+- The consent gate guards all three starts.
 
-Key adaptation vs. the web routes: verify calls **do the token exchange server-side
-and return `hiko_session`** instead of a `redirect_url`/SSO cookie. The WhatsApp
-"new phone, no remembered email" branch (`whatsapp/verify.jsx:63`) returns
-`{ needsEmail: true }` for the client to collect an email, rather than redirecting
-to `/oidc/collect-email`.
+Mobile tests: `auth.js` passwordless methods (mocked authSession asserts the start
+URL params, and a success stores the token); `EmailForm` submit; `HikoSignin`
+gating by `passwordless` config + consent; `Divider` shown only when configured.
 
-Broker tests: Vitest per route (op_state mint; send ok/error; verify → session;
-invalid_code / op_state_invalid; whatsapp needsEmail).
-
-## Mobile SDK changes (`signin-mobile`)
-
-**`src/auth.js`** — new methods alongside `login()`, each finishing like `login()`
-does on success (persist token via `storage.save`, `emit()`):
-- `otpStart(email) → op_state`, `otpSend(op_state)`, `otpVerify(op_state, code) → bool`
-- `whatsappStart() → op_state`, `whatsappSend(op_state, phone)`, `whatsappVerify(op_state, phone, code) → { ok } | { needsEmail }`
-
-**UI** (gated by `config.passwordless.otp` / `.whatsapp`):
-- `OtpForm.jsx` — email field → code-entry step. This is the email/OTP entry point
-  the web widget shows; **the `divider` config becomes meaningful now** (separates
-  social buttons from the email field), so render it here per `styles.divider`.
-- WhatsApp: rendered as a button in the provider row (the config already lists it
-  among providers when enabled) → `WhatsappForm.jsx` (phone → code, with the
-  `needsEmail` follow-up).
-- `HikoSignin.jsx` composes: social buttons → divider → OTP email form; WhatsApp
-  button routes into its form. Consent gate guards all starts.
-
-Mobile tests: `auth.js` OTP/WhatsApp methods (mocked fetch, incl. error/needsEmail);
-`OtpForm`/`WhatsappForm` step transitions; `HikoSignin` gating by `passwordless`
-config + consent.
+No native rebuild: passwordless uses the existing `expo-web-browser` auth session
+— no new native module.
 
 ## Verification
 
-Requires the broker running with the new routes (local `shopify app dev` tunnel or
-a deploy). Drive email OTP end-to-end on the simulator: enter email → receive code
-→ verify → signed-in state. WhatsApp similarly with a test number.
+End-to-end needs the `start.jsx` change live on the broker the demo points at
+(`CONFIG_SERVER`). Locally the change is unit-tested both sides; live on-device
+verification is gated on deploying the broker change (same staging-deploy step as
+before). Then: tap Email → enter address → browser OTP page → code → signed in;
+passkey offered there when the account has one; WhatsApp similarly.
 
-## Deferred: passkey
+## Not in scope
 
-Native WebAuthn via an Expo/RN passkey module + Apple associated-domains
-entitlement + broker RP-ID/`expectedOrigin` config for the app bundle. Server
-verification (`webauthn.server.js`, `/oidc/passkey/*`) is reusable; the native +
-provisioning work is the blocker. Own spec.
+A fully-native platform-authenticator passkey button (native WebAuthn + app
+associated-domains) remains a future enhancement; passkey here works via the
+passwordless page.
