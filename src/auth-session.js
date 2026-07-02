@@ -15,11 +15,17 @@ export function parseSessionFromUrl(url) {
 
 export function createAuthSession({
   openAuthSessionAsync = WebBrowser.openAuthSessionAsync,
+  // Ephemeral by default: the native session is cookie-isolated from Safari, so
+  // iOS skips the "…Wants to Use … to Sign In" consent alert. The app stays
+  // logged in regardless — the broker's hiko_session is persisted separately.
+  preferEphemeralSession = true,
 } = {}) {
   return {
     // openAuthSessionAsync → native ASWebAuthenticationSession / Custom Tabs.
     open({ startUrl, redirectUrl }) {
-      return openAuthSessionAsync(startUrl, redirectUrl);
+      return openAuthSessionAsync(startUrl, redirectUrl, {
+        preferEphemeralSession,
+      });
     },
     parseSession: parseSessionFromUrl,
   };

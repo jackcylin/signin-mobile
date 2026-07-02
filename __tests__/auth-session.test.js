@@ -28,6 +28,7 @@ it("open() forwards startUrl and redirectUrl to openAuthSessionAsync", async () 
   expect(openAuthSessionAsync).toHaveBeenCalledWith(
     "https://staging.signin.hiko.software/headless/start?shop=x",
     "hikodemo://callback",
+    { preferEphemeralSession: true },
   );
   expect(session.parseSession(result.url)).toBe("tok");
 });
