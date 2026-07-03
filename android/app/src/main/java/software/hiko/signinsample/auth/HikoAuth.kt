@@ -28,6 +28,7 @@ class HikoAuth(app: Application) : AndroidViewModel(app) {
     var error by mutableStateOf<String?>(null); private set
 
     private val store = TokenStore(app)
+    private val json = Json { ignoreUnknownKeys = true }
 
     init {
         isLoggedIn = store.load() != null
@@ -81,8 +82,7 @@ class HikoAuth(app: Application) : AndroidViewModel(app) {
                     it.write("""{"query":"{ customer { firstName } }"}""".toByteArray())
                 }
                 val body = connection.inputStream.bufferedReader().readText()
-                Json { ignoreUnknownKeys = true }
-                    .decodeFromString<CustomerResponse>(body)
+                json.decodeFromString<CustomerResponse>(body)
             }.getOrNull()?.data?.customer?.firstName
         }
         if (name != null) customerName = name
