@@ -1,9 +1,32 @@
 {
   "name": "signin-mobile",
-  "version": "0.1.0",
-  "description": "Brokered social login for React Native — native system auth session (ASWebAuthenticationSession / Custom Tabs). Companion to HIKO Social Login Plus.",
+  "version": "0.1.1",
+  "description": "Brokered social login for React Native — native system auth session (ASWebAuthenticationSession / Custom Tabs). Companion to HIKO Social Login Plus; iOS (SwiftUI) & Android (Compose) reference samples in the same repo.",
   "license": "MIT",
+  "author": "jackcylin",
   "main": "src/index.js",
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "react-native",
+    "expo",
+    "shopify",
+    "social-login",
+    "oauth",
+    "passwordless",
+    "authentication",
+    "hiko"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackcylin/signin-mobile.git",
+    "directory": "react-native"
+  },
+  "homepage": "https://github.com/jackcylin/signin-mobile/tree/master/react-native#readme",
+  "bugs": {
+    "url": "https://github.com/jackcylin/signin-mobile/issues"
+  },
   "scripts": {
     "test": "jest"
   },

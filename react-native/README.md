@@ -24,6 +24,7 @@ OIDC broker, so the app only ever handles an opaque session token.
 
 ## Table of contents
 
+- [Native iOS & Android samples](#native-ios--android-samples)
 - [How it works](#how-it-works)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -39,6 +40,24 @@ OIDC broker, so the app only ever handles an opaque session token.
 - [API reference](#api-reference)
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
+
+---
+
+## Native iOS & Android samples
+
+This npm package is the **React Native** member of the
+[`signin-mobile`](https://github.com/jackcylin/signin-mobile) project. Building a
+**native** app instead? The same repo ships open-source, editable reference
+samples that speak the same HIKO broker protocol — fork one, restyle a single
+theme file, and lift it into your app:
+
+| Platform | Sample | Source |
+|---|---|---|
+| **iOS** | SwiftUI + `ASWebAuthenticationSession` + Keychain | [`ios/`](https://github.com/jackcylin/signin-mobile/tree/master/ios) |
+| **Android** | Jetpack Compose + Chrome Custom Tabs + Keystore | [`android/`](https://github.com/jackcylin/signin-mobile/tree/master/android) |
+
+Same sign-in, three platforms. The rest of this README covers the React Native
+package.
 
 ---
 

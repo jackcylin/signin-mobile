@@ -1,0 +1,20 @@
+{
+  "name": "signin-mobile-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Monorepo root for signin-mobile — the React Native npm package plus native iOS/Android reference samples.",
+  "license": "MIT",
+  "author": "jackcylin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackcylin/signin-mobile.git"
+  },
+  "homepage": "https://github.com/jackcylin/signin-mobile#readme",
+  "workspaces": [
+    "react-native"
+  ],
+  "scripts": {
+    "test": "npm test -w react-native",
+    "publish:rn": "npm publish -w react-native --access public"
+  }
+}
